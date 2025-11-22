@@ -64,7 +64,7 @@ def render() -> None:
 
     if not use_dates:
         st.session_state["dates"] = {}
-        st.info("Dates disabled – tree will be treated as unrooted or strictly contemporaneous.")
+        st.info("Dates disabled – tree will be treated as unrooted.")
         st.session_state["tree_type"] = "Unrooted"
         return
 

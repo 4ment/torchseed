@@ -493,6 +493,20 @@ def assemble_config(state: dict) -> tuple[list[dict] | None, str | None]:
 
     registry = state["parameter_registry"]   # already built by build_component_list
 
+    # Emit standalone Parameter dicts for any estimated spec not already
+    # embedded in component_list — e.g. hyperparameters of priors that are
+    # referenced by string ID (`branchmodel.rates.lognormal.mean`, or any
+    # `loc`/`scale` the user promoted via the Priors tab).
+    bucket: dict = {"UNSPECIFIED": []}
+    gather_parameters(component_list, {}, bucket)
+    embedded_ids = {p["id"] for p in bucket["UNSPECIFIED"]}
+    for spec in registry:
+        if not spec["estimate"]:
+            continue
+        if spec["id"] in embedded_ids:
+            continue
+        component_list.append(spec_to_param_json(spec))
+
     prior_list = build_prior_distributions(registry)
 
     coal = state.get("coalescent", "none") if state["tree_type"] == "Time tree" else "none"
