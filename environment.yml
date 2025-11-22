@@ -1,0 +1,14 @@
+name: torchseed
+channels:
+  - pytorch
+  - bioconda
+dependencies:
+  - python=3.10
+  - numpy
+  - pandas
+  - pip
+  - plotly
+  - scipy
+  - streamlit
+  - pip:
+    - torchtree
