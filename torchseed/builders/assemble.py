@@ -204,6 +204,7 @@ _PRIOR_DISTRIBUTIONS = [
     "torch.distributions.Beta",
     "torch.distributions.Dirichlet",
     "torch.distributions.Laplace",
+    "LogNormal(mean,stdev)",
     "OneOnX",
     "CTMCScale",
     "GMRF",

@@ -173,7 +173,6 @@ def render() -> None:
                 rates = rates / np.sum(rates * proportions)
                     
                 x = np.linspace(0, 4, 500)
-                # x = weibull_min.rvs(shape, loc=0, scale=scale, size=1000)
 
                 y = weibull_min.pdf(
                     x,
@@ -193,6 +192,9 @@ def render() -> None:
                             name="PDF"
                         )
                     )
+                    q = quantile[-1] - quantile[1:]
+                    r = np.pow(-np.log(1.0 - quantile), 1.0 / shape)
+                    r = r / np.sum(r * proportions)
                     for rate in rates:
                         fig.add_vline(
                             x=rate,

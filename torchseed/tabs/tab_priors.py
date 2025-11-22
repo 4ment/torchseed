@@ -16,16 +16,18 @@ from torchseed.state import get_registry, has_alignment, has_tree, init_state, i
 _DIST_PARAMS: dict[str, list[tuple[str, float, float]]] = {
     "torch.distributions.Exponential": [("rate",          0.0001, 1000.0)],
     "torch.distributions.LogNormal":   [("loc", -10.0, 10.0), ("scale", 0.001, 10.0)],
+    "LogNormal(mean,stdev)":           [("mean", 0.0, 10.0), ("stdev", 0.001, 10.0)],
     "torch.distributions.Normal":      [("loc", -100.0, 100.0), ("scale", 0.001, 100.0)],
     "torch.distributions.Gamma":       [("concentration", 0.0001, 100.0), ("rate", 0.0001, 100.0)],
     "torch.distributions.Beta":        [("concentration1", 0.001, 100.0), ("concentration0", 0.001, 100.0)],
     "torch.distributions.Laplace":     [("loc", -100.0, 100.0), ("scale", 0.001, 100.0)],
     "torch.distributions.Dirichlet":   [],   # handled specially
-    "OneOnX": [], "CTMCScale": [], "GMRF": [], "None": [],
+    "OneOnX": [], "CTMCScale": [], "GMRF": [("precision", 0.0, 100.0)], "None": [],
 }
 _DISPLAY = {k: k.split(".")[-1] for k in _DIST_PARAMS}
 _DISPLAY.update({"OneOnX": "OneOnX", "CTMCScale": "CTMCScale",
-                  "GMRF": "GMRF (structural)", "None": "None"})
+                #   "GMRF": "GMRF (structural)",
+                  "None": "None"})
 
 
 def _param_row(spec: dict, registry_key: str = "parameter_registry") -> None:
@@ -86,6 +88,9 @@ def _render_prior_expander(spec: dict) -> None:
         cur_idx = dist_options.index(dist_type)
     except ValueError:
         cur_idx = 0
+    
+    registry = get_registry()
+    reg_ids  = {s["id"] for s in registry}
 
     with st.expander(f"`{pid}`  —  *{badge}*", expanded=True):
         chosen_disp = st.selectbox(
@@ -117,19 +122,28 @@ def _render_prior_expander(spec: dict) -> None:
         else:
             schema = _DIST_PARAMS.get(chosen_dist, [])
             cols   = st.columns(len(schema)) if schema else []
+
             for col, (name, lo, hi) in zip(cols, schema):
+                param = spec["prior_params"].get(name, None)
+                if param in reg_ids:
+                    p = next(s for s in registry if s["id"] == param)
+                    value = p["init"][0]
+                    label = f"{name} (linked to `{param}`)"
+                else:
+                    value = float(dist_params.get(name, (lo + hi) / 2))
+                    label = name
                 with col:
                     new_params[name] = st.number_input(
-                        name,
-                        value=float(dist_params.get(name, (lo + hi) / 2)),
+                        label,
+                        value=value,
                         min_value=lo, max_value=hi, format="%.6g",
                         key=f"pp_{uid}_{name}",
                     )
-            if chosen_dist == "GMRF":
-                registry = get_registry()
-                reg_ids  = {s["id"] for s in registry}
-                if "gmrf.precision" in reg_ids:
-                    _param_row(next(s for s in registry if s["id"] == "gmrf.precision"))
+            # if chosen_dist == "GMRF":
+            #     registry = get_registry()
+            #     reg_ids  = {s["id"] for s in registry}
+            #     if "gmrf.precision" in reg_ids:
+            #         _param_row(next(s for s in registry if s["id"] == "gmrf.precision"))
 
         # Write back if changed
         if chosen_dist != dist_type or new_params != dist_params:

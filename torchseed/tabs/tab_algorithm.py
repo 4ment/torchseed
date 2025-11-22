@@ -118,7 +118,6 @@ def _render_tree_reparam(dates: dict, registry: list) -> None:
         format_func=lambda k: reparam_labels[k],
         key="tree_reparam",
     )
-    # st.session_state["tree_reparam"] = chosen
     if chosen == "shifts":
         st.info("Shifts reparameterisation is not yet implemented.")
         return
@@ -279,10 +278,6 @@ def render() -> None:
             "Learning rate", value=float(st.session_state["lr"]),
             min_value=1e-6, max_value=1.0, format="%.6f", step=0.01,
         )
-        # st.session_state["grad_samples"] = int(st.number_input(
-        #     "Gradient samples", value=int(st.session_state["grad_samples"]),
-        #     min_value=1, max_value=100, step=1,
-        # ))
 
     st.subheader("Convergence criterion (Stan ELBO)")
     c3, c4, c5 = st.columns(3)

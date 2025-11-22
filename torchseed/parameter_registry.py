@@ -232,7 +232,17 @@ def build_default_registry(state: dict) -> list[ParameterSpec]:
             nb = max(2 * n - 2, 1)
             specs.append(_pos(
                 "branchmodel.rates", nb, [0.001],
-                "torch.distributions.LogNormal", {"loc": -7.0, "scale": 1.0},
+                "LogNormal(mean,stdev)", {"mean": "branchmodel.rates.lognormal.mean", "stdev": "branchmodel.rates.lognormal.stdev"},
+            ))
+            specs.append(_pos(
+                "branchmodel.rates.lognormal.mean", 1, [0.001],
+                "torch.distributions.Exponential",
+                {"rate": 1.0},
+            ))
+            specs.append(_pos(
+                "branchmodel.rates.lognormal.stdev", 1, [0.1],
+                "torch.distributions.Exponential",
+                {"rate": 1.0},
             ))
 
         # ── Coalescent ────────────────────────────────────────────────────
@@ -254,7 +264,7 @@ def build_default_registry(state: dict) -> list[ParameterSpec]:
                 "coalescent.theta.log", n_theta, [3.0],
                 "real", None, None,
                 True,           # prior = GMRF (structural)
-                "GMRF", {},
+                "GMRF", {"precision": "gmrf.precision"},
                 "normal", {"loc": 0.0, "scale": 1.0},
             ))
 
