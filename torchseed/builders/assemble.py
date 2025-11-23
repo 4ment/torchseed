@@ -459,17 +459,41 @@ def _build_vi_for_param(param: dict, spec: ParameterSpec) -> tuple[list[dict], l
     raise ValueError(f"Unknown VI family key: {family_key!r}")
 
 
+def _jacobian_id_for_family(pid: str, family_key: str) -> str | None:
+    """Return the TransformedParameter id whose log|det J| should enter the
+    Jacobian distribution, or None for families that apply no non-trivial
+    transform on the model parameter.
+
+    Affine transforms (``normal_affine_log``) contribute log|det J| = 0, so
+    they are skipped — only the *inner* exp wrapper at ``<pid>.unshifted`` is
+    reported.
+    """
+    if family_key in ("normal_log", "normal_logit", "normal_stickbreaking"):
+        return pid
+    if family_key == "normal_affine_log":
+        return f"{pid}.unshifted"
+    # lognormal_direct / gamma_direct / beta_direct / normal: no constraint
+    # transform applied to the model parameter.
+    return None
+
+
 def assemble_variational_per_param(
     working: list[dict], registry: list[ParameterSpec]
-) -> tuple[list[dict], list[str]]:
-    """Build mean-field VI distributions driven by registry specs."""
+) -> tuple[list[dict], list[str], list[str]]:
+    """Build mean-field VI distributions driven by registry specs.
+
+    Returns (var_dists, var_params, jacobian_ids) where ``jacobian_ids`` lists
+    the TransformedParameter ids that should appear inside the
+    ``joint.jacobian`` JacobianDistributionModel.
+    """
     by_id = {s["id"]: s for s in registry}
     bucket: dict = {"UNSPECIFIED": []}
     gather_parameters(working, {}, bucket)
     free_params = [p for p in bucket["UNSPECIFIED"] if p.get("requires_grad") is not False]
 
-    all_dists: list[dict] = []
-    all_params: list[str] = []
+    all_dists:  list[dict] = []
+    all_params: list[str]  = []
+    jac_ids:    list[str]  = []
     for param in free_params:
         pid  = param["id"]
         spec = by_id.get(pid)
@@ -478,7 +502,10 @@ def assemble_variational_per_param(
         dists, params = _build_vi_for_param(param, spec)
         all_dists.extend(dists)
         all_params.extend(params)
-    return all_dists, all_params
+        jid = _jacobian_id_for_family(pid, spec["vi_family"])
+        if jid is not None:
+            jac_ids.append(jid)
+    return all_dists, all_params, jac_ids
 
 
 # ---------------------------------------------------------------------------
@@ -497,15 +524,30 @@ def assemble_config(state: dict) -> tuple[list[dict] | None, str | None]:
     # embedded in component_list — e.g. hyperparameters of priors that are
     # referenced by string ID (`branchmodel.rates.lognormal.mean`, or any
     # `loc`/`scale` the user promoted via the Priors tab).
-    bucket: dict = {"UNSPECIFIED": []}
-    gather_parameters(component_list, {}, bucket)
-    embedded_ids = {p["id"] for p in bucket["UNSPECIFIED"]}
+    #
+    # Dedupe against *every* `id` present in the tree, not just those from
+    # ``gather_parameters`` (which skips non-``Parameter`` dicts like the
+    # ``TransformedParameter`` that wraps ``coalescent.theta`` for skygrid /
+    # skyride).
+    def _collect_ids(obj, out: set) -> None:
+        if isinstance(obj, dict):
+            if isinstance(obj.get("id"), str):
+                out.add(obj["id"])
+            for v in obj.values():
+                _collect_ids(v, out)
+        elif isinstance(obj, list):
+            for v in obj:
+                _collect_ids(v, out)
+
+    embedded_ids: set[str] = set()
+    _collect_ids(component_list, embedded_ids)
     for spec in registry:
         if not spec["estimate"]:
             continue
         if spec["id"] in embedded_ids:
             continue
         component_list.append(spec_to_param_json(spec))
+        embedded_ids.add(spec["id"])
 
     prior_list = build_prior_distributions(registry)
 
@@ -528,7 +570,23 @@ def assemble_config(state: dict) -> tuple[list[dict] | None, str | None]:
                        "distributions": ["joint"]}
 
     working: list[dict] = copy.deepcopy(component_list + [joint, joint_jac])
-    var_dists, var_params = assemble_variational_per_param(working, registry)
+    var_dists, var_params, jac_ids = assemble_variational_per_param(working, registry)
+    # Add the transformed-parameter ids whose Jacobians should be applied.
+    # (Affine-only transforms are skipped — log|det J|_affine = 0.)
+    #
+    # For a time tree using the *ratios* node-height reparameterisation, the
+    # ReparameterizedTimeTreeModel ("tree") itself contributes a Jacobian;
+    # for shifts (or for unrooted trees) it does not.
+    jac_extra: list[str] = list(jac_ids)
+    if (state["tree_type"] == "Time tree"
+            and state.get("tree_reparam", "proportions") == "proportions"):
+        jac_extra.append("tree")
+    for jid in jac_extra:
+        # Mutate the in-place copy of joint.jacobian that lives in `working`.
+        for entry in working:
+            if entry.get("id") == "joint.jacobian":
+                entry["distributions"].append(jid)
+                break
 
     variational: dict = {"id": "variational", "type": "JointDistributionModel",
                          "distributions": var_dists}
@@ -552,7 +610,7 @@ def assemble_config(state: dict) -> tuple[list[dict] | None, str | None]:
         "convergence": {
             "type": "StanVariationalConvergence",
             "max_iterations": int(state.get("iterations", 100000)),
-            "loss": "convergence.elbo",
+            "loss": "elbo",
             "every": int(state.get("convergence_every", 100)),
             "samples": int(state.get("elbo_samples", 100)),
             "tol_rel_obj": float(state.get("tol_rel_obj", 0.01)),
@@ -566,7 +624,7 @@ def assemble_config(state: dict) -> tuple[list[dict] | None, str | None]:
     estimated_ids = [s["id"] for s in registry if s["estimate"]]
     log_params = (
         ["joint.jacobian", "joint", "like", "prior", "variational"]
-        + [i for i in estimated_ids if i != "tree.ratios"]
+        + [i for i in estimated_ids if i != "tree.ratios" and i != "coalescent.theta.log"]
     )
     if coal != "none":
         log_params.append("coalescent")
