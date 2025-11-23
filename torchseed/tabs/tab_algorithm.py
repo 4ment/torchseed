@@ -148,7 +148,7 @@ def _render_tree_reparam(dates: dict, registry: list) -> None:
                 cur_init = float(rh["init"][0])
                 new_init = st.number_input(
                     "Starting value (original scale)",
-                    value=float(max(cur_init, new_offset + 1e-4)),
+                    value=float(max(cur_init, new_offset + 1.0)),
                     min_value=float(new_offset + 1e-4),
                     format="%.6f", key="vi_root_init",
                 )

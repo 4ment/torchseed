@@ -130,18 +130,20 @@ def render() -> None:
             f"· range **{min_d:.3f} – {max_d:.3f}**"
         )
         if time_direction == "Since some time in the past":
-            heights = [max_d - date for date in dates.values()]
+            heights = {taxon: max_d - date for taxon, date in dates.items()}
         else:
-            heights = list(dates.values())
+            heights = dates.copy()
+        st.session_state["heights"] = heights
                 
         with st.expander("Date table", expanded=True):
             import pandas as pd
             df = pd.DataFrame(
-                {"Taxon": list(dates.keys()), "Date": list(dates.values()), "Age/Height": heights}
+                {"Taxon": list(dates.keys()), "Date": list(dates.values()), "Age/Height": list(heights.values())}
             )
             st.dataframe(df, use_container_width=True, hide_index=True)
     elif use_dates:
         st.session_state["dates"] = {taxon: 0.0 for taxon in taxa_names}
+        st.session_state["heights"] = {taxon: 0.0 for taxon in taxa_names}
 
         with st.expander("Date table", expanded=True):
             import pandas as pd

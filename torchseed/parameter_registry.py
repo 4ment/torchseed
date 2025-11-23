@@ -304,6 +304,10 @@ def merge_registry(
     Structural fields (dim, constraint, lower, upper, need_prior) are always
     taken from new_default.  User-editable fields (init, estimate, prior_*,
     vi_*) are preserved from old when the parameter ID still exists.
+
+    User-added specs in `old` whose IDs are referenced as hyperparameter values
+    (string-typed) by any kept spec's `prior_params` are also retained, so that
+    priors-on-hyperparameters added via the UI survive across rerenders.
     """
     old_by_id = {s["id"]: s for s in old}
     result: list[ParameterSpec] = []
@@ -316,6 +320,17 @@ def merge_registry(
             result.append(ParameterSpec(**merged))
         else:
             result.append(spec)
+
+    result_ids = {s["id"] for s in result}
+    changed = True
+    while changed:
+        changed = False
+        for s in list(result):
+            for v in s["prior_params"].values():
+                if isinstance(v, str) and v in old_by_id and v not in result_ids:
+                    result.append(old_by_id[v])
+                    result_ids.add(v)
+                    changed = True
     return result
 
 

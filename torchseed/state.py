@@ -17,6 +17,7 @@ DEFAULT_STATE: dict = {
     "dates_regex": r"_(\d{4}(?:\.\d+)?)$",
     "dates_csv_text": None,
     "dates": {},
+    "heights": {},
     "time_direction": "Before present",
 
     # --- Tab 3: Tree ---
