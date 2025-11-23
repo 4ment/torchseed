@@ -4,8 +4,10 @@ from __future__ import annotations
 import re
 
 import streamlit as st
+import streamlit.components.v1 as components
 
 from torchseed.state import has_alignment, init_state
+from torchseed.viewers.tree import phylocanvas_html
 
 
 def render() -> None:
@@ -43,14 +45,28 @@ def render() -> None:
             st.session_state["tree_text"] = newick
             st.session_state["tree_filename"] = uploaded.name
 
+    # ── View dialog ─────────────────────────────────────────────────────────
+
+    @st.dialog("Tree viewer", width="large")
+    def view_dialog(nwk: str):
+        height = 600
+        components.html(phylocanvas_html(nwk, height=height), height=height + 50, scrolling=False)
+
     # ── Summary ──────────────────────────────────────────────────────────────
     newick = st.session_state.get("tree_text")
     if newick:
-        st.success(
-            f"Tree loaded from **{st.session_state.get('tree_filename', 'unknown')}**"
-        )
+        c_msg, c_view = st.columns([4, 1])
+        with c_msg:
+            st.success(
+                f"Tree loaded from **{st.session_state.get('tree_filename', 'unknown')}**"
+            )
+        with c_view:
+            view_clicked = st.button("👁 View tree", key="view_tree_btn")
         with st.expander("Newick preview", expanded=False):
             preview = newick[:120] + ("…" if len(newick) > 120 else "")
             st.code(preview, language="text")
+
+        if view_clicked:
+            view_dialog(newick)
     else:
         st.info("No tree loaded yet.")
