@@ -39,7 +39,7 @@ def build_coalescent_json(
             "tree_model": "tree",
         })
 
-    elif coal in ("skygrid", "skyride"):
+    elif coal in ("skyglide", "skygrid", "skyride"):
         # theta_log is the raw unconstrained parameter; theta wraps it with ExpTransform
         theta_transformed = {
             "id": "coalescent.theta",
@@ -52,6 +52,14 @@ def build_coalescent_json(
             components.append({
                 "id": "coalescent",
                 "type": "PiecewiseConstantCoalescentGridModel",
+                "theta": theta_transformed,
+                "tree_model": "tree",
+                "cutoff": float(skygrid_cutoff),
+            })
+        elif coal == "skyglide":
+            components.append({
+                "id": "coalescent",
+                "type": "PiecewiseLinearCoalescentGridModel",
                 "theta": theta_transformed,
                 "tree_model": "tree",
                 "cutoff": float(skygrid_cutoff),

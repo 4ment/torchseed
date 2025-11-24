@@ -329,11 +329,12 @@ def render() -> None:
 
     # ── Coalescent model selector (time trees only) ───────────────────────
     if is_time_tree():
-        coal_options = ["none", "constant", "exponential", "skygrid", "skyride"]
+        coal_options = ["none", "constant", "exponential", "skyglide", "skygrid", "skyride"]
         coal_labels  = {
             "none":        "None (improper uniform on tree)",
             "constant":    "Constant population size",
             "exponential": "Exponential growth",
+            "skyglide":    "Skyglide (piecewise-linear, fixed grid)",
             "skygrid":     "Skygrid (piecewise-constant, fixed grid)",
             "skyride":     "Skyride (piecewise-constant, internal nodes)",
         }
@@ -346,24 +347,28 @@ def render() -> None:
                 key="coalescent",
             )
 
-            if coal in ("skygrid", "skyride"):
+            if coal in ("skygrid", "skyglide"):
                 c1, c2 = st.columns(2)
                 with c1:
-                    if coal == "skygrid":
-                        st.session_state["skygrid_n"] = int(st.number_input(
+                        int(st.number_input(
                             "Number of epochs (fixed)", min_value=2, max_value=500,
                             value=int(st.session_state["skygrid_n"]), step=1,
+                            key="skygrid_n",
                         ))
-                        st.session_state["skygrid_cutoff"] = st.number_input(
-                            "Cutoff time (fixed)",
-                            value=float(st.session_state["skygrid_cutoff"]),
-                            min_value=0.001, format="%.4f",
-                        )
                 with c2:
-                    st.session_state["gmrf_integrated"] = st.checkbox(
-                        "Integrate out GMRF precision",
-                        value=st.session_state["gmrf_integrated"],
+                    st.number_input(
+                        "Cutoff time (fixed)",
+                        value=float(st.session_state["skygrid_cutoff"]),
+                        min_value=0.001, format="%.4f",
+                        key="skygrid_cutoff",
                     )
+            
+            # if coal in ("skygrid", "skyglide", "skyride"):
+            #     st.checkbox(
+            #         "Integrate out GMRF precision",
+            #         value=st.session_state["gmrf_integrated"],
+            #         key="gmrf_integrated",
+            #     )
             
             registry = get_registry()
             reg_ids  = {s["id"] for s in registry}

@@ -12,7 +12,6 @@ from torchtree.cli.advi import (
     apply_simplex_transform,
     create_gamma_distribution,
     create_normal_distribution,
-    gather_parameters,
 )
 from torchtree.cli.priors import create_one_on_x_prior
 from torchtree.cli.utils import CONSTRAINT
@@ -157,11 +156,24 @@ def build_component_list(state: dict) -> tuple[list[dict] | None, str | None]:
 # Free-parameter discovery
 # ---------------------------------------------------------------------------
 
-def get_free_parameters(component_list: list[dict]) -> list[dict]:
-    """Return all free Parameter dicts found in component_list."""
-    bucket: dict = {"UNSPECIFIED": []}
-    gather_parameters(component_list, {}, bucket)
-    return [p for p in bucket["UNSPECIFIED"] if p.get("requires_grad") is not False]
+def _walk_free_parameters(obj) -> list[dict]:
+    """Return every ``type=="Parameter"`` dict in ``obj`` whose
+    ``requires_grad`` is not False.  Walks lists and dicts recursively.
+    """
+    out: list[dict] = []
+    def _walk(node):
+        if isinstance(node, list):
+            for v in node:
+                _walk(v)
+        elif isinstance(node, dict):
+            if node.get("type") == "Parameter":
+                if node.get("requires_grad") is not False:
+                    out.append(node)
+                return  # Parameter dicts are leaves
+            for v in node.values():
+                _walk(v)
+    _walk(obj)
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -487,9 +499,7 @@ def assemble_variational_per_param(
     ``joint.jacobian`` JacobianDistributionModel.
     """
     by_id = {s["id"]: s for s in registry}
-    bucket: dict = {"UNSPECIFIED": []}
-    gather_parameters(working, {}, bucket)
-    free_params = [p for p in bucket["UNSPECIFIED"] if p.get("requires_grad") is not False]
+    free_params = _walk_free_parameters(working)
 
     all_dists:  list[dict] = []
     all_params: list[str]  = []
@@ -552,7 +562,7 @@ def assemble_config(state: dict) -> tuple[list[dict] | None, str | None]:
     prior_list = build_prior_distributions(registry)
 
     coal = state.get("coalescent", "none") if state["tree_type"] == "Time tree" else "none"
-    is_piecewise = coal in ("skygrid", "skyride")
+    is_piecewise = coal in ("skyglide", "skygrid", "skyride")
 
     prior_model: dict = {
         "id": "prior", "type": "JointDistributionModel", "distributions": prior_list

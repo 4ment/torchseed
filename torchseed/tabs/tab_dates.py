@@ -141,6 +141,27 @@ def render() -> None:
                 {"Taxon": list(dates.keys()), "Date": list(dates.values()), "Age/Height": list(heights.values())}
             )
             st.dataframe(df, use_container_width=True, hide_index=True)
+
+        with st.expander("Date histogram", expanded=False):
+            import plotly.graph_objects as go
+            n_dates  = len(dates)
+            max_bins = min(100, max(2, n_dates))
+            default_bins = min(30, max(5, n_dates // 3 or 1))
+            nbins = st.slider(
+                "Number of bins", min_value=1, max_value=max_bins,
+                value=default_bins, step=1, key="dates_hist_nbins",
+            )
+            values = list(dates.values())
+            fig = go.Figure(go.Histogram(
+                x=values, nbinsx=nbins,
+                marker=dict(color="#1f77b4", line=dict(color="#0d4c80", width=1)),
+            ))
+            fig.update_layout(
+                xaxis_title="Date", yaxis_title="Count",
+                bargap=0.02, height=320,
+                margin=dict(l=40, r=20, t=20, b=40),
+            )
+            st.plotly_chart(fig, use_container_width=True)
     elif use_dates:
         st.session_state["dates"] = {taxon: 0.0 for taxon in taxa_names}
         st.session_state["heights"] = {taxon: 0.0 for taxon in taxa_names}

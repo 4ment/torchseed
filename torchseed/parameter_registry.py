@@ -232,18 +232,19 @@ def build_default_registry(state: dict) -> list[ParameterSpec]:
             nb = max(2 * n - 2, 1)
             specs.append(_pos(
                 "branchmodel.rates", nb, [0.001],
-                "LogNormal(mean,stdev)", {"mean": "branchmodel.rates.lognormal.mean", "stdev": "branchmodel.rates.lognormal.stdev"},
+                # "LogNormal(mean,stdev)", {"mean": "branchmodel.rates.lognormal.mean", "stdev": "branchmodel.rates.lognormal.stdev"},
+                "LogNormal(mean,stdev)", {"mean": 0.001, "stdev": 0.1},
             ))
-            specs.append(_pos(
-                "branchmodel.rates.lognormal.mean", 1, [0.001],
-                "torch.distributions.Exponential",
-                {"rate": 1.0},
-            ))
-            specs.append(_pos(
-                "branchmodel.rates.lognormal.stdev", 1, [0.1],
-                "torch.distributions.Exponential",
-                {"rate": 1.0},
-            ))
+            # specs.append(_pos(
+            #     "branchmodel.rates.lognormal.mean", 1, [0.001],
+            #     "torch.distributions.Exponential",
+            #     {"rate": 1.0},
+            # ))
+            # specs.append(_pos(
+            #     "branchmodel.rates.lognormal.stdev", 1, [0.1],
+            #     "torch.distributions.Exponential",
+            #     {"rate": 1.0},
+            # ))
 
         # ── Coalescent ────────────────────────────────────────────────────
         if coal == "constant":
@@ -258,8 +259,8 @@ def build_default_registry(state: dict) -> list[ParameterSpec]:
                 "torch.distributions.Laplace", {"loc": 0.0, "scale": 1.0},
             ))
 
-        elif coal in ("skygrid", "skyride"):
-            n_theta = skygrid_n if coal == "skygrid" else max(n - 1, 1)
+        elif coal in ("skyglide", "skygrid", "skyride"):
+            n_theta = skygrid_n if coal in ("skyglide", "skygrid") else max(n - 1, 1)
             specs.append(_spec(
                 "coalescent.theta.log", n_theta, [3.0],
                 "real", None, None,

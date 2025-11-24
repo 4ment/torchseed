@@ -1,7 +1,7 @@
-"""Torchtree GUI – BEAUTi-style configuration builder.
+"""torchseed – BEAUTi-style configuration builder.
 
 Run with:
-    streamlit run torchtree_gui/app.py
+    streamlit run torchseed/app.py
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ from torchseed.tabs import (
 )
 
 st.set_page_config(
-    page_title="torchtree GUI",
+    page_title="torchseed",
     page_icon="🌿",
     layout="wide",
     initial_sidebar_state="collapsed",
@@ -36,7 +36,7 @@ st.set_page_config(
 
 init_state()
 
-st.title("torchtree GUI")
+st.title("torchseed")
 st.caption(
     "Graphical configuration builder for torchtree — "
     "generates a valid JSON config for variational inference."

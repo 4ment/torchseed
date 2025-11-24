@@ -139,10 +139,12 @@ def render() -> None:
         st.latex(r"Q = \begin{pmatrix} - & \kappa & 1 & 1 \\ \kappa & - & 1 & 1 \\ 1 & 1 & - & \kappa \\ 1 & 1 & \kappa & - \end{pmatrix}")
     elif model == "JC69":
         st.latex(r"Q = \begin{pmatrix} - & 1 & 1 & 1 \\ 1 & - & 1 & 1 \\ 1 & 1 & - & 1 \\ 1 & 1 & 1 & - \end{pmatrix}")
+    
+    st.latex(r"P(t) = e^{Qt}")
 
     # ── Rate heterogeneity ──────────────────────────────────────────────────
     st.subheader("Rate heterogeneity across sites")
-
+    
     rate_het = st.checkbox("Discretised Weibull rate categories",
                            value=st.session_state["rate_heterogeneity"],
                            key="rate_heterogeneity")
@@ -152,8 +154,8 @@ def render() -> None:
             "Number of categories (fixed, not estimated)",
             value=int(st.session_state.get("weibull_categories", 4)),
             min_value=2, max_value=32, step=1,
+            key="weibull_categories",
         )
-        st.session_state["weibull_categories"] = int(cats)
         st.markdown("**Parameters**")
         if "sitemodel.shape" in reg_ids:
             _param_row(next(s for s in registry if s["id"] == "sitemodel.shape"), step=0.1)
@@ -225,6 +227,7 @@ def render() -> None:
                         use_container_width=True,
                         hide_index=True,
                     )
+        st.latex(rf"P(D) = \sum_{{i=1}}^{{{cats}}} P(D|r=r_i) P(r_i)")
 
     inv = st.checkbox("Proportion of invariant sites (+I)",
                       value=st.session_state["invariant"],
@@ -232,3 +235,4 @@ def render() -> None:
 
     if inv and "sitemodel.pinv" in reg_ids:
         _param_row(next(s for s in registry if s["id"] == "sitemodel.pinv"))
+        st.latex(r"P(D) = P(D|r=0) P(r=0) + P(D|r>0) P(r>0)")
